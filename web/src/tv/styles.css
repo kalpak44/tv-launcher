@@ -1,0 +1,1115 @@
+/* Sized in rem against a 1920px-wide canvas, so 1rem = 16px at 1080p and everything
+   scales with the TV's viewport. No flex gap, inset, aspect-ratio or backdrop-filter:
+   webOS 5 runs Chrome 68. */
+
+:root {
+  --text: #f5f6f8;
+  --muted: rgba(245, 246, 248, 0.62);
+  --glass: rgba(24, 26, 31, 0.72);
+  --glass-edge: rgba(255, 255, 255, 0.14);
+  --accent: #4f8cff;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html {
+  font-size: calc(100vw / 120);
+  background: #000;
+}
+
+body {
+  margin: 0;
+  background: #000;
+  color: var(--text);
+  font-family: 'LG Smart UI', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  overflow: hidden;
+  height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+#app,
+.home,
+.iptv,
+.media,
+.mplayer,
+.photos,
+.overlay,
+.splash,
+.saver {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.45);
+}
+
+.boot {
+  position: fixed;
+  top: 45%;
+  width: 100%;
+  text-align: center;
+  font-size: 1.6rem;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------ home */
+
+.home {
+  background: #0c0e12;
+  overflow: hidden;
+}
+
+.wall,
+.saver-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 2.5s ease;
+}
+
+.wall.on,
+.saver-photo.on {
+  opacity: 1;
+}
+
+.glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transition: background 0.45s ease;
+}
+
+.scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.05) 35%, rgba(0, 0, 0, 0.05) 55%, rgba(0, 0, 0, 0.7) 100%);
+}
+
+.home-top {
+  position: absolute;
+  top: 4rem;
+  left: 5rem;
+  right: 5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.greet {
+  font-size: 1.1rem;
+  letter-spacing: 0.3em;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.clock {
+  font-size: 7.5rem;
+  font-weight: 200;
+  line-height: 1;
+  margin-top: 0.4rem;
+  letter-spacing: -0.02em;
+}
+
+.date {
+  font-size: 1.7rem;
+  color: rgba(255, 255, 255, 0.85);
+  margin-top: 0.6rem;
+}
+
+.greet,
+.clock,
+.date,
+.app-title {
+  text-shadow: 0 0.1rem 1rem rgba(0, 0, 0, 0.6);
+}
+
+.pill {
+  padding: 0.85rem 1.6rem;
+  border-radius: 3rem;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 1.2rem;
+  font-weight: 600;
+  transition: transform 0.2s var(--ease), background 0.2s;
+}
+
+.pill.focus {
+  background: #fff;
+  color: #000;
+  transform: scale(1.08);
+}
+
+.home-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4.5rem;
+  text-align: center;
+}
+
+.app-title {
+  font-size: 2.2rem;
+  font-weight: 600;
+  height: 3rem;
+  margin-bottom: 1.4rem;
+}
+
+.dock {
+  display: inline-flex;
+  padding: 1.6rem 1.2rem;
+  border-radius: 2.4rem;
+}
+
+.tile {
+  position: relative;
+  width: 14rem;
+  height: 8.4rem;
+  margin: 0 0.8rem;
+  border-radius: 1.4rem;
+  overflow: hidden;
+  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+  box-shadow: 0 0.5rem 1.4rem rgba(0, 0, 0, 0.35);
+}
+
+.tile-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tile-glyph {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tile-glyph img,
+.tile-glyph svg {
+  max-width: 45%;
+  max-height: 58%;
+}
+
+.mono {
+  font-size: 3.6rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.tile.focus {
+  transform: scale(1.14) translateY(-0.5rem);
+  box-shadow: 0 0 0 0.3rem #fff, 0 1.5rem 3rem rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+
+.tile.moving {
+  transform: scale(1.14) translateY(-1.6rem);
+  box-shadow: 0 0 0 0.3rem var(--accent), 0 2rem 3rem rgba(0, 0, 0, 0.6);
+}
+
+.dock-hint {
+  margin-top: 1.4rem;
+  height: 1.6rem;
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------ overlays and menus */
+
+.overlay {
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+.menu {
+  min-width: 30rem;
+  max-width: 60rem;
+  border-radius: 1.6rem;
+  padding: 1.4rem;
+}
+
+.menu-title {
+  font-size: 1.6rem;
+  font-weight: 700;
+  padding: 0.4rem 1rem 1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-text {
+  font-size: 1.2rem;
+  color: var(--muted);
+  padding: 0 1rem 1rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 22rem;
+  overflow: hidden;
+}
+
+.menu-item {
+  font-size: 1.45rem;
+  padding: 0.9rem 1.2rem;
+  border-radius: 0.9rem;
+  margin-top: 0.3rem;
+}
+
+.menu-item.focus {
+  background: #fff;
+  color: #000;
+}
+
+.menu-item.danger {
+  color: #ff6b6b;
+}
+
+.menu-item.danger.focus {
+  background: #ff5c5c;
+  color: #fff;
+}
+
+.rename input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 1.6rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 0.8rem;
+  border: 2px solid var(--accent);
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  margin-bottom: 1rem;
+  outline: none;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 3rem;
+  transform: translate(-50%, 8rem);
+  padding: 1rem 1.8rem;
+  border-radius: 1.2rem;
+  font-size: 1.3rem;
+  z-index: 50;
+  transition: transform 0.35s var(--ease);
+  max-width: 70rem;
+}
+
+.toast.show {
+  transform: translate(-50%, 0);
+}
+
+.manage {
+  display: flex;
+  align-items: flex-start;
+  width: 76rem;
+  padding: 2.6rem;
+  border-radius: 2rem;
+}
+
+.qr {
+  flex: none;
+  width: 22rem;
+  height: 22rem;
+  padding: 1rem;
+  background: #fff;
+  border-radius: 1.2rem;
+  box-sizing: border-box;
+}
+
+.qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.manage-text {
+  margin-left: 2.4rem;
+  min-width: 0;
+}
+
+.manage-text h2 {
+  font-size: 2.2rem;
+  margin: 0 0 0.8rem;
+}
+
+.manage-text p {
+  font-size: 1.3rem;
+  color: var(--muted);
+  line-height: 1.45;
+  margin: 0 0 1rem;
+}
+
+.manage-url {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #9ec1ff;
+  word-break: break-all;
+}
+
+.paste-head {
+  margin-top: 1.6rem;
+  font-size: 1.1rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.paste {
+  font-size: 1.2rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.7rem;
+  margin-top: 0.3rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.paste.focus {
+  background: #fff;
+  color: #000;
+}
+
+/* ------------------------------------------------------------ waiting screens */
+
+.splash {
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  animation: fade-in 0.25s ease;
+}
+
+.splash-tile {
+  width: 20rem;
+  height: 12rem;
+  border-radius: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.splash-tile img {
+  max-width: 45%;
+  max-height: 58%;
+}
+
+.splash-name {
+  font-size: 2rem;
+  font-weight: 600;
+  margin: 2rem 0;
+}
+
+.spinner {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  border: 0.3rem solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fff;
+  animation: spin 0.9s linear infinite;
+  margin: 0 auto;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.saver {
+  background: #000;
+  z-index: 40;
+  overflow: hidden;
+  cursor: none;
+  animation: fade-in 1.5s ease;
+}
+
+.saver-photo {
+  transition: opacity 3s ease;
+  animation-duration: 46s;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+.pan1 {
+  animation-name: pan1;
+}
+.pan2 {
+  animation-name: pan2;
+}
+.pan3 {
+  animation-name: pan3;
+}
+.pan4 {
+  animation-name: pan4;
+}
+
+@keyframes pan1 {
+  from {
+    transform: scale(1) translate(0, 0);
+  }
+  to {
+    transform: scale(1.14) translate(-3%, -2%);
+  }
+}
+@keyframes pan2 {
+  from {
+    transform: scale(1.14) translate(3%, 2%);
+  }
+  to {
+    transform: scale(1) translate(0, 0);
+  }
+}
+@keyframes pan3 {
+  from {
+    transform: scale(1.02) translate(-2%, 1%);
+  }
+  to {
+    transform: scale(1.14) translate(2%, -1%);
+  }
+}
+@keyframes pan4 {
+  from {
+    transform: scale(1.14) translate(2%, -2%);
+  }
+  to {
+    transform: scale(1.02) translate(-2%, 2%);
+  }
+}
+
+.saver-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22rem;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.55), transparent);
+}
+
+.saver-clock {
+  position: absolute;
+  bottom: 4rem;
+  transition: opacity 1s;
+  text-shadow: 0 0.1rem 1rem rgba(0, 0, 0, 0.6);
+}
+
+.saver-clock.left {
+  left: 5rem;
+}
+
+.saver-clock.right {
+  right: 5rem;
+  text-align: right;
+}
+
+.saver-time {
+  font-size: 6rem;
+  font-weight: 200;
+  line-height: 1;
+}
+
+.saver-date {
+  font-size: 1.5rem;
+  margin-top: 0.5rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ------------------------------------------------------------ IPTV */
+
+.iptv {
+  background: #000;
+}
+
+.tv-video,
+.mplayer video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+.guide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  background: linear-gradient(90deg, rgba(5, 6, 9, 0.97) 0%, rgba(5, 6, 9, 0.93) 55%, rgba(5, 6, 9, 0.55) 80%, rgba(5, 6, 9, 0.35) 100%);
+  padding: 3rem 0 3rem 3rem;
+  box-sizing: border-box;
+}
+
+.col-title {
+  font-size: 1.15rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 1rem 1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.col-title em {
+  font-style: normal;
+  margin-left: 0.6rem;
+  letter-spacing: 0;
+}
+
+.cats {
+  width: 22rem;
+  flex: none;
+}
+
+.cat {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.3rem;
+  padding: 0.68rem 1rem;
+  border-radius: 0.8rem;
+  margin-bottom: 0.2rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.cat span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat em {
+  font-style: normal;
+  color: var(--muted);
+  margin-left: 0.8rem;
+}
+
+.cat.current {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.cat.focus {
+  background: #fff;
+  color: #000;
+}
+
+.cat.focus em {
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.chans {
+  width: 50rem;
+  flex: none;
+  margin-left: 1.5rem;
+}
+
+.chan {
+  display: flex;
+  align-items: center;
+  height: 6.4rem;
+  padding: 0 1rem;
+  border-radius: 1rem;
+  margin-bottom: 0.3rem;
+  box-sizing: border-box;
+}
+
+.chan.current {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.chan.focus {
+  background: rgba(255, 255, 255, 0.95);
+  color: #000;
+}
+
+.chan.playing .chan-num {
+  color: #4fd18b;
+}
+
+.chan-num {
+  width: 3.6rem;
+  font-size: 1.15rem;
+  color: var(--muted);
+  flex: none;
+}
+
+.chan.focus .chan-num,
+.chan.focus .chan-now {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.chan-logo {
+  width: 6.4rem;
+  height: 4rem;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 1.2rem;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 0.6rem;
+}
+
+/* Logos are mostly white, so their box stays dark on the white focused row. */
+.chan.focus .chan-logo {
+  background: #1c2028;
+}
+
+.chan-logo img {
+  max-width: 85%;
+  max-height: 85%;
+}
+
+.chan-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.chan-name {
+  font-size: 1.45rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chan-name b {
+  color: #f5b544;
+}
+
+.chan-now {
+  font-size: 1.15rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 0.2rem;
+}
+
+.chan-empty {
+  font-size: 1.3rem;
+  color: var(--muted);
+  padding: 1rem;
+}
+
+.bar {
+  height: 0.25rem;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 1rem;
+  margin-top: 0.45rem;
+  overflow: hidden;
+}
+
+.chan.focus .bar {
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.bar.big {
+  height: 0.4rem;
+  margin: 0.8rem 0;
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+  margin-left: 3rem;
+  padding-right: 4rem;
+  padding-top: 2.2rem;
+}
+
+.info-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 2rem;
+}
+
+.info-logo {
+  max-width: 8rem;
+  max-height: 5rem;
+  margin-right: 1.4rem;
+}
+
+.info-name {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.info-group {
+  font-size: 1.2rem;
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+
+.info-label {
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #9ec1ff;
+}
+
+.info-title {
+  font-size: 1.8rem;
+  font-weight: 600;
+  margin-top: 0.4rem;
+}
+
+.info-desc {
+  font-size: 1.2rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.75);
+  max-height: 8.7rem;
+  overflow: hidden;
+}
+
+.info-now {
+  margin-bottom: 1.6rem;
+}
+
+.info-next {
+  font-size: 1.25rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.info-next span {
+  display: inline-block;
+  width: 5.5rem;
+  color: var(--muted);
+}
+
+.info-keys {
+  margin-top: 2rem;
+  font-size: 1.05rem;
+  color: var(--muted);
+}
+
+.banner {
+  position: absolute;
+  left: 4rem;
+  right: 4rem;
+  bottom: 3.5rem;
+  display: flex;
+  align-items: center;
+  padding: 1.6rem 2rem;
+  border-radius: 1.6rem;
+}
+
+.banner-num {
+  font-size: 2.6rem;
+  font-weight: 200;
+  width: 6rem;
+}
+
+.banner img {
+  max-width: 9rem;
+  max-height: 5.4rem;
+  margin-right: 1.6rem;
+}
+
+.banner-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.banner-name {
+  font-size: 1.9rem;
+  font-weight: 700;
+}
+
+.banner-now {
+  font-size: 1.35rem;
+  margin-top: 0.3rem;
+}
+
+.banner-next {
+  font-size: 1.15rem;
+  color: var(--muted);
+  margin-top: 0.4rem;
+}
+
+.banner-clock {
+  font-size: 2rem;
+  font-weight: 300;
+  margin-left: 2rem;
+}
+
+.iptv-empty,
+.media-msg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  width: 50rem;
+}
+
+.iptv-empty .qr,
+.media-msg .qr {
+  margin: 0 auto 1.6rem;
+}
+
+.iptv-empty h2,
+.media-msg h2 {
+  font-size: 2rem;
+  margin: 0 0 0.6rem;
+}
+
+.iptv-empty p,
+.media-msg p {
+  font-size: 1.3rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* ------------------------------------------------------------ media */
+
+.media {
+  background: radial-gradient(ellipse at 20% 0%, #1b2230 0%, #0b0d11 60%);
+}
+
+.media-head {
+  position: absolute;
+  top: 3rem;
+  left: 5rem;
+  right: 5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.media-path {
+  font-size: 2.2rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 75rem;
+}
+
+.media-meta,
+.media-keys {
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+
+.media-keys {
+  position: absolute;
+  left: 5rem;
+  bottom: 1.6rem;
+}
+
+.media-grid {
+  position: absolute;
+  top: 8rem;
+  left: 4rem;
+  right: 4rem;
+  bottom: 4.5rem;
+  overflow: hidden;
+  font-size: 0;
+}
+
+.media-grid .media-msg {
+  font-size: 1.4rem;
+  color: var(--muted);
+}
+
+.mtile {
+  display: inline-block;
+  vertical-align: top;
+  width: 16.66%;
+  padding: 1rem;
+  box-sizing: border-box;
+}
+
+.mtile-art {
+  height: 11rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s;
+}
+
+.mtile-art svg {
+  width: 6rem;
+  height: 6rem;
+}
+
+.mtile-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mtile-name {
+  font-size: 1.2rem;
+  margin-top: 0.7rem;
+  padding: 0 0.2rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.mtile.focus .mtile-art {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 0.25rem #fff, 0 1rem 2rem rgba(0, 0, 0, 0.5);
+}
+
+.mtile.focus .mtile-name {
+  color: #fff;
+  font-weight: 600;
+}
+
+.mplayer {
+  background: #000;
+  z-index: 10;
+}
+
+.osd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6rem 5rem 3rem;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.85), transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.osd.on {
+  opacity: 1;
+}
+
+.osd-title {
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+
+.osd-bar {
+  height: 0.4rem;
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 1rem;
+  margin: 1.2rem 0 0.8rem;
+  overflow: hidden;
+}
+
+.osd-bar i {
+  display: block;
+  height: 100%;
+  background: #fff;
+}
+
+.osd-time {
+  font-size: 1.3rem;
+  color: rgba(255, 255, 255, 0.8);
+  white-space: pre;
+}
+
+.upnext {
+  position: absolute;
+  right: 4rem;
+  bottom: 4rem;
+  padding: 1.6rem 2rem;
+  border-radius: 1.4rem;
+  max-width: 40rem;
+}
+
+.photos {
+  background: #000;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The page applies EXIF orientation itself, so newer engines must not apply it again. */
+.photo {
+  max-width: 100vw;
+  max-height: 100vh;
+  image-orientation: none;
+}
+
+.photo.turned {
+  max-width: 100vh;
+  max-height: 100vw;
+}
+
+.photos .spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -1.5rem 0 0 -1.5rem;
+  display: none;
+}
+
+.photos.loading .spinner {
+  display: block;
+}
+
+.photos.loading .photo {
+  visibility: hidden;
+}
+
+.photo-name {
+  position: absolute;
+  left: 3rem;
+  bottom: 2rem;
+  font-size: 1.2rem;
+  color: rgba(255, 255, 255, 0.7);
+  text-shadow: 0 0.1rem 0.6rem #000;
+  white-space: pre;
+}

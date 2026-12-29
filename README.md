@@ -1,2 +1,90 @@
-# tv-launcher
-A TV home screen for the browser: app dock, waiting screen, IPTV with guide and a media browser, managed from a phone
+# TV Launcher
+
+A home screen for a TV's browser, made for LG webOS: a dock of apps over rotating
+nature photos, a waiting screen, live IPTV with a programme guide, and a media
+browser for a [home-media-tv](https://github.com/kalpak44/home-media-tv) server.
+You set everything up from a phone or a computer by scanning the QR code on the TV.
+
+![Home: clock and greeting over a mountain lake, a dock of five tiles](docs/screenshots/home.jpg)
+
+- **Dock**: web apps such as Lampa or CouchTube, plus the built-in IPTV and Media.
+  Hold OK on a tile to move or remove it.
+- **Waiting screen**: after a few idle minutes, photos pan and crossfade with a clock
+  that changes corner on every photo. A web app opens behind a short splash screen.
+- **IPTV**: the playlist's own categories, plus Favorites and Recent. Every channel
+  shows what is on now and next, with a full guide beside the list. Up and Down switch
+  channels while you watch.
+- **Media**: folders, a video player that resumes where you stopped, and a photo
+  viewer. You can rename, rotate and move files to the trash, as in the Android client.
+- **Manage page** at `/manage`: add, edit, reorder and remove apps; paste the playlist
+  and the guide address; set the media server; choose which categories appear; send a
+  link to the TV.
+
+![The manage QR code shown on the TV](docs/screenshots/manage-qr.jpg)
+
+## How it works
+
+A Go server (standard library only) stores the configuration on its volume and pushes
+every change to open TVs over server-sent events. The playlist address usually carries
+a subscriber token. The server keeps it and never returns it to any client.
+
+Every 6 hours the server fetches the playlist. Every 12 hours it stream-parses the
+XMLTV guide, keeping only the channels the playlist plays. Channels are matched by
+name, and time-shifted copies such as `Channel +2` get the base channel's guide two
+hours later. Streams go through the server, because IPTV streams are usually plain
+`http` and an `https` page cannot load them. The server relays only URLs it has signed
+itself, so it is not an open proxy.
+
+The Media app goes through `/media/` on the same server. That way the page has one
+origin, and the media server's token stays on the server.
+
+The web app is plain JavaScript bundled for Chrome 68, the engine of webOS 5.
+
+## Remote
+
+| Where | Key | Does |
+|---|---|---|
+| Home | ◀ ▶ / OK | Choose / open an app |
+| Home | Hold OK | Move or remove the app |
+| Home | ▲ | The QR code for the manage page, and what the phone sent |
+| IPTV guide | ◀ ▶ | Categories / channels |
+| IPTV guide | OK / Hold OK | Watch / add to favorites |
+| IPTV watching | ▲ ▼, CH ± | Previous / next channel in the category |
+| IPTV watching | OK / Back | Guide / home |
+| Media | OK / Back | Open / up a folder |
+| Media | Hold OK | Filter, sort, info, rename, delete |
+| Video | OK, ◀ ▶ | Pause, seek (faster while held) |
+| Video | ▲ or Hold OK | Start over, next, audio and subtitle tracks the browser exposes |
+| Photos | ◀ ▶ / Hold OK | Previous, next / rotate, delete |
+
+The browser's own player decides which audio and subtitle tracks of an MKV file it
+exposes. On many TVs it shows only the default ones.
+
+## Run
+
+```sh
+docker run -d --name tv-launcher -p 8093:8080 -v tv-launcher:/data ghcr.io/kalpak44/tv-launcher:latest
+```
+
+Open `http://<host>:8093` on the TV, then press Up and scan the code.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `LISTEN_ADDR` | `:8080` | Listen address |
+| `DATA_DIR` | `/data` | Configuration, the playlist, sent links and the proxy key |
+| `PUBLIC_URL` | the TV's own address | Base of the manage page's QR code |
+| `SEED_APPS` | | `Name\|URL\|Icon;…`, used only before a configuration exists |
+| `MEDIA_URL` | | Initial media server address; the manage page can change it |
+| `IPTV_USER_AGENT` | a webOS browser | User-Agent sent for the playlist, guide and streams |
+
+The manage page has no sign-in. Anyone on the network can change the configuration,
+so do not expose it to the internet.
+
+## Develop
+
+```sh
+cd web && npm ci && npm run watch &
+cd server && DATA_DIR=../data WEB_DIR=../web/dist go run .
+```
+
+Wallpaper credits are in [web/public/wallpapers/CREDITS.md](web/public/wallpapers/CREDITS.md).
