@@ -11,9 +11,9 @@ You set everything up from a phone or a computer by scanning the QR code on the 
   Hold OK on a tile to move or remove it.
 - **Waiting screen**: after a few idle minutes, photos pan and crossfade with a clock
   that changes corner on every photo. A web app opens behind a short splash screen.
-- **IPTV**: the playlist's own categories, plus Favorites and Recent. Every channel
-  shows what is on now and next, with a full guide beside the list. Up and Down switch
-  channels while you watch.
+- **IPTV**: opens on the categories: Favorites, Recent, then the playlist's own
+  categories in its order. Every channel shows what is on now and next, with a full
+  guide beside the list. Up and Down switch channels while you watch.
 - **Media**: folders, a video player that resumes where you stopped, and a photo
   viewer. You can rename, rotate and move files to the trash, as in the Android client.
 - **Manage page** at `/manage`: add, edit, reorder and remove apps; paste the playlist
@@ -48,7 +48,7 @@ The web app is plain JavaScript bundled for Chrome 68, the engine of webOS 5.
 | Home | Hold OK | Move or remove the app |
 | Home | ▲ | The QR code for the manage page, and what the phone sent |
 | IPTV guide | ◀ ▶ | Categories / channels |
-| IPTV guide | OK / Hold OK | Watch / add to favorites |
+| IPTV guide | OK / Hold OK or yellow | Watch / add to or remove from favorites |
 | IPTV watching | ▲ ▼, CH ± | Previous / next channel in the category |
 | IPTV watching | OK / Back | Guide / home |
 | Media | OK / Back | Open / up a folder |

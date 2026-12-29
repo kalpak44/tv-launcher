@@ -6,6 +6,8 @@ import { qrSVG, manageURL } from './manage-overlay.js';
 
 const ROWS = 11;
 const ADULT = /взросл|adult|xxx|18\+/i;
+const FAVS = '★ Favorites';
+const RECENT = 'Recent';
 
 export function openIPTV() {
   const root = el('div', 'iptv');
@@ -54,14 +56,16 @@ export function openIPTV() {
     if (!cfg().playlistSet) return empty(null);
     if (!all.length) return empty(st.loading ? 'Loading the playlist…' : st.error ? 'The playlist could not be loaded: ' + st.error : 'The playlist has no channels.');
     $('.iptv-empty').classList.add('hidden');
+    const first = !cats.length;
     buildCats();
-    if (!playing && cfg().last && byId[cfg().last]) {
-      selectChannel(cfg().last);
-      tune(byId[cfg().last], catList());
-      showGuide(false);
-    } else {
-      draw();
+    // Opening starts on the categories: Favorites when there are any, then Recent,
+    // otherwise the playlist's first category.
+    if (first && !playing) {
+      col = 0;
+      row = 0;
+      cat = cats[0].count ? 0 : cats[1].count ? 1 : Math.min(3, cats.length - 1);
     }
+    draw();
   }
 
   function empty(msg) {
@@ -77,8 +81,8 @@ export function openIPTV() {
     const favs = cfg().favorites || [];
     const recent = cfg().recent || [];
     cats = [];
-    if (favs.length) cats.push({ name: '★ Favorites', list: () => favs.map((id) => byId[id]).filter(Boolean) });
-    if (recent.length) cats.push({ name: 'Recent', list: () => recent.map((id) => byId[id]).filter(Boolean) });
+    cats.push({ name: FAVS, list: () => favs.map((id) => byId[id]).filter(Boolean) });
+    cats.push({ name: RECENT, list: () => recent.map((id) => byId[id]).filter(Boolean) });
     const visible = groups.map((g, i) => ({ g, i })).filter(({ g }) => hidden.indexOf(g) < 0 && (state.config.settings.showAdult || !ADULT.test(g)));
     const allowed = {};
     visible.forEach(({ i }) => (allowed[i] = true));
@@ -95,7 +99,7 @@ export function openIPTV() {
 
   function selectChannel(id) {
     for (let i = 0; i < cats.length; i++) {
-      if (cats[i].name === '★ Favorites' || cats[i].name === 'Recent' || cats[i].name === 'All channels') continue;
+      if (i < 3) continue;
       const j = cats[i].list().findIndex((c) => c.id === id);
       if (j >= 0) {
         cat = i;
@@ -135,7 +139,7 @@ export function openIPTV() {
     const visible = list.slice(start, start + ROWS);
     $('.chans').innerHTML =
       '<div class="col-title">' + esc(cats[cat] ? cats[cat].name : '') + ' <em>' + (list.length ? row + 1 + ' / ' + list.length : '') + '</em></div>' +
-      (list.length ? '' : '<div class="chan-empty">' + (cats[cat] && cats[cat].name === '★ Favorites' ? 'Hold OK on a channel to add it here.' : 'No channels') + '</div>') +
+      (list.length ? '' : '<div class="chan-empty">' + (cats[cat] && cats[cat].name === FAVS ? 'Hold OK on a channel, or press the yellow button, to add it here.' : cats[cat] && cats[cat].name === RECENT ? 'Channels you watch appear here.' : 'No channels') + '</div>') +
       visible
         .map((c, n) => {
           const i = start + n;
@@ -269,10 +273,15 @@ export function openIPTV() {
     cfg().favorites = favs;
     toast(i >= 0 ? 'Removed from favorites' : 'Added to favorites');
     put('/api/config', { iptv: { favorites: favs } }).catch((e) => toast(e.message));
+    rebuildKeeping();
+    draw();
+  }
+
+  // rebuildKeeping refreshes Favorites and Recent without moving off the open category.
+  function rebuildKeeping() {
     const name = cats[cat] && cats[cat].name;
     buildCats();
     cat = Math.max(0, cats.findIndex((x) => x.name === name));
-    draw();
   }
 
   function showGuide(on) {
@@ -280,6 +289,7 @@ export function openIPTV() {
     $('.guide').classList.toggle('hidden', !on);
     if (on) {
       $('.banner').classList.add('hidden');
+      rebuildKeeping();
       draw();
     } else banner();
   }
@@ -296,7 +306,7 @@ export function openIPTV() {
     },
     refresh() {
       if (all.length && cfg().playlistSet) {
-        buildCats();
+        rebuildKeeping();
         if (guideOn) draw();
       } else load();
     },
