@@ -1,6 +1,7 @@
 // IPTV: live channels browsed by the playlist's own categories, with now/next from the guide.
 import { get, put, esc } from '../shared/api.js';
-import { state, el, push, pop, toast, fmtTime } from './core.js';
+import { state, el, push, pop, menu, ring, toast, fmtTime, fmtDuration, store } from './core.js';
+import { icon } from './icons.js';
 import { playHLS } from './player.js';
 import { qrSVG, manageURL } from './manage-overlay.js';
 
@@ -37,6 +38,10 @@ export function openIPTV() {
   let guideFor = null;
   let guideProgs = [];
   let saveTimer = null;
+  // archive is the programme playing from the recording, or null while live.
+  let archive = null;
+  let seekStep = 0;
+  let lastSeek = 0;
 
   const cfg = () => state.config.iptv;
   const clock24 = () => state.config.settings.clock24;
@@ -49,7 +54,7 @@ export function openIPTV() {
       return empty('Could not reach the server: ' + e.message);
     }
     groups = data.groups;
-    all = data.channels.map((c) => ({ id: c[0], num: c[1], name: c[2], group: c[3], logo: c[4], guide: !!c[5] }));
+    all = data.channels.map((c) => ({ id: c[0], num: c[1], name: c[2], group: c[3], logo: c[4], guide: !!c[5], days: c[6] || 0 }));
     byId = {};
     all.forEach((c) => (byId[c.id] = c));
     const st = data.status;
@@ -182,7 +187,7 @@ export function openIPTV() {
           '</div>'
         : '<div class="info-label">' + (c.guide ? 'Loading the guide…' : 'No guide for this channel') + '</div>') +
       later.map((p) => '<div class="info-next"><span>' + fmtTime(p.s, clock24()) + '</span>' + esc(p.t) + '</div>').join('') +
-      '<div class="info-keys">OK watch · Hold OK ★ favorite · Back ' + (playing ? 'to the picture' : 'home') + '</div>';
+      '<div class="info-keys">OK watch · Hold OK for favorites' + (c.days ? ', archive' : '') + ' · Back ' + (playing ? 'to the picture' : 'home') + '</div>';
     clearTimeout(infoTimer);
     if (c.guide && guideFor !== c.id) {
       infoTimer = setTimeout(() => {
@@ -217,18 +222,183 @@ export function openIPTV() {
 
   // ------------------------------------------------------------ playback
 
-  function tune(c, list) {
+  // tune plays a channel live, or with `prog` a programme from its archive. The audio
+  // track picked for a channel is remembered on this TV.
+  function tune(c, list, prog) {
     if (!c) return;
     if (player) player.stop();
     playing = c;
-    playingList = list || catList();
-    player = playHLS(video, '/iptv/live/' + encodeURIComponent(c.id) + '.m3u8', (why) => toast(c.name + ' is unavailable (' + why + ')'));
+    playingList = list || playingList || catList();
+    archive = prog || null;
+    const audio = store('audio:' + c.id);
+    let url = prog
+      ? '/iptv/archive/' + encodeURIComponent(c.id) + '.m3u8?start=' + prog.s + '&end=' + prog.e
+      : '/iptv/live/' + encodeURIComponent(c.id) + '.m3u8';
+    if (audio) url += (url.indexOf('?') < 0 ? '?' : '&') + 'audio=' + audio;
+    player = playHLS(video, url, (why) => toast(c.name + ' is unavailable (' + why + ')'));
+    video.onended = () => {
+      if (!archive) return;
+      toast('End of the recording');
+      tune(playing, playingList);
+    };
     banner();
     remember(c.id);
   }
 
+  // Held Left/Right speed up through a recording: 30 s, then 1 and 5 minutes.
+  function seek(dir) {
+    const now = Date.now();
+    seekStep = now - lastSeek < 400 ? seekStep + 1 : 0;
+    lastSeek = now;
+    const s = seekStep < 5 ? 30 : seekStep < 12 ? 60 : 300;
+    video.currentTime = Math.max(0, Math.min((video.duration || 0) - 2, video.currentTime + dir * s));
+    banner();
+  }
+
+  function currentProg(c) {
+    const now = Date.now() / 1000;
+    const progs = guideFor === c.id ? guideProgs : (nowCache[c.id] && nowCache[c.id].progs) || [];
+    return progs.find((p) => p.s <= now && p.e > now);
+  }
+
+  // channelRing is the hold-OK circle: favorite, archive, from the start, audio track.
+  function channelRing(c) {
+    if (!c) return;
+    const fav = (cfg().favorites || []).indexOf(c.id) >= 0;
+    const opts = [
+      { dir: 'up', icon: icon(fav ? 'star' : 'starOutline'), label: fav ? 'Remove from\nfavorites' : 'Add to\nfavorites', run: () => toggleFav(c) },
+    ];
+    if (c.days) {
+      opts.push({ dir: 'left', icon: icon('archive'), label: 'Archive', run: () => openArchive(c) });
+      const cur = currentProg(c);
+      if (cur) opts.push({ dir: 'right', icon: icon('restart'), label: 'From the\nstart', run: () => { tune(c, catList(), cur); showGuide(false); } });
+    }
+    const tracks = playing && playing.id === c.id && player ? audioChoices() : [];
+    if (tracks.length > 1) opts.push({ dir: 'down', icon: icon('tracks'), label: 'Audio', run: () => menu('Audio', tracks) });
+    ring(opts, { hint: c.name });
+  }
+
+  // audioChoices lists the playing stream's audio tracks as menu items.
+  function audioChoices() {
+    const n = player.flussonicAudio();
+    if (n > 1) {
+      const cur = store('audio:' + playing.id) || 1;
+      const items = [];
+      for (let i = 1; i <= n; i++) {
+        items.push({
+          label: 'Audio ' + i + (i === cur ? ' ✓' : ''),
+          run: () => {
+            store('audio:' + playing.id, i);
+            const at = archive ? video.currentTime : 0;
+            tune(playing, playingList, archive);
+            if (at) video.addEventListener('loadedmetadata', function back() { video.removeEventListener('loadedmetadata', back); video.currentTime = at; });
+          },
+        });
+      }
+      return items;
+    }
+    return player.audio().map((t, i) => ({ label: t.label + (t.on ? ' ✓' : ''), run: () => player.setAudio(i) }));
+  }
+
+  // openArchive lists a channel's past programmes by day; OK plays one from the recording.
+  function openArchive(c) {
+    const box = el('div', 'overlay');
+    box.innerHTML = '<div class="archive glass"><div class="archive-head"></div><div class="archive-days"></div><div class="archive-list"></div><div class="archive-keys">◀ ▶ day · OK watch · Back close</div></div>';
+    const q = (sel) => box.querySelector(sel);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const days = [];
+    for (let d = 0; d <= Math.min(c.days, 7); d++) days.push(today.getTime() / 1000 - d * 86400);
+    let day = 0;
+    let progs = [];
+    let i = 0;
+    let loading = true;
+
+    function label(t, n) {
+      if (n === 0) return 'Today';
+      if (n === 1) return 'Yesterday';
+      return new Date(t * 1000).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    }
+
+    function draw() {
+      q('.archive-head').innerHTML = '<span>Archive</span> ' + esc(c.name);
+      q('.archive-days').innerHTML = days.map((t, n) => '<span class="' + (n === day ? 'on' : '') + '">' + label(t, n) + '</span>').join('');
+      const listEl = q('.archive-list');
+      if (loading) return (listEl.innerHTML = '<div class="spinner"></div>');
+      if (!progs.length) return (listEl.innerHTML = '<div class="chan-empty">' + (c.guide ? 'Nothing recorded on this day.' : 'This channel has no guide, so its archive cannot be listed.') + '</div>');
+      const start = Math.max(0, Math.min(i - 4, progs.length - 9));
+      listEl.innerHTML = progs
+        .slice(start, start + 9)
+        .map((p, n) => {
+          const k = start + n;
+          const live = p.e > Date.now() / 1000;
+          return '<div class="arch' + (k === i ? ' focus' : '') + '" data-i="' + k + '"><span>' + fmtTime(p.s, clock24()) + '</span><b>' + esc(p.t) + '</b><em>' + (live ? 'on now' : fmtDuration(p.e - p.s)) + '</em></div>';
+        })
+        .join('');
+    }
+
+    function load() {
+      loading = true;
+      draw();
+      const from = days[day];
+      get('/api/iptv/guide?id=' + encodeURIComponent(c.id) + '&from=' + from + '&to=' + (from + 86400)).then((ps) => {
+        const now = Date.now() / 1000;
+        const oldest = now - c.days * 86400;
+        progs = (ps || []).filter((p) => p.s < now && p.s >= oldest && p.s >= from);
+        // Today opens on the show airing now; earlier days on their last show.
+        i = Math.max(0, progs.length - 1);
+        loading = false;
+        draw();
+      }, () => {
+        progs = [];
+        loading = false;
+        draw();
+      });
+    }
+
+    function watch(n) {
+      const p = progs[n];
+      if (!p) return;
+      pop(scr);
+      tune(c, catList(), p);
+      showGuide(false);
+    }
+
+    const scr = {
+      el: box,
+      idleOK: () => true,
+      onShow: load,
+      onKey(k) {
+        if (k === 'back') return pop(scr);
+        if (k === 'left' && day < days.length - 1) {
+          day++;
+          return load();
+        }
+        if (k === 'right' && day > 0) {
+          day--;
+          return load();
+        }
+        if (k === 'up' && i > 0) i--;
+        else if (k === 'down' && i < progs.length - 1) i++;
+        else if (k === 'pageup') i = Math.max(0, i - 9);
+        else if (k === 'pagedown') i = Math.min(progs.length - 1, i + 9);
+        else if (k === 'enter') return watch(i);
+        draw();
+      },
+      onPoint(t) {
+        i = +t.dataset.i;
+        draw();
+      },
+      onClick(t) {
+        watch(+t.dataset.i);
+      },
+    };
+    push(scr);
+  }
+
   function zap(d) {
     if (!playing || !playingList || !playingList.length) return;
+    archive = null;
     let i = playingList.findIndex((c) => c.id === playing.id);
     i = (i + d + playingList.length) % playingList.length;
     tune(playingList[i], playingList);
@@ -238,6 +408,23 @@ export function openIPTV() {
     if (!playing) return;
     const b = $('.banner');
     const now = Date.now() / 1000;
+    if (archive) {
+      const d = video.duration || archive.e - archive.s;
+      b.innerHTML =
+        '<div class="banner-num">' + playing.num + '</div>' +
+        (playing.logo ? '<img src="' + esc(playing.logo) + '" alt="" onerror="this.remove()">' : '') +
+        '<div class="banner-text"><div class="banner-name"><span class="badge">Archive</span>' + esc(playing.name) + '</div>' +
+        '<div class="banner-now">' + new Date(archive.s * 1000).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + fmtTime(archive.s, clock24()) + ' ' + esc(archive.t) + '</div>' +
+        '<div class="bar"><i style="width:' + Math.min(100, (video.currentTime / d) * 100) + '%"></i></div>' +
+        '<div class="banner-next">' + fmtDuration(video.currentTime) + ' / ' + fmtDuration(d) + (video.paused ? '   ❚❚' : '') + '   ·   ◀ ▶ seek · OK pause · ▲ ▼ live channels</div>' +
+        '</div><div class="banner-clock">' + fmtTime(now, clock24()) + '</div>';
+      if (!guideOn) {
+        b.classList.remove('hidden');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => !video.paused && b.classList.add('hidden'), 5000);
+      }
+      return;
+    }
     const progs = (nowCache[playing.id] && nowCache[playing.id].progs) || [];
     if (playing.guide && !nowCache[playing.id]) fetchNow([playing]);
     const cur = progs[0];
@@ -316,6 +503,22 @@ export function openIPTV() {
         if (k === 'back') pop(screen);
         return;
       }
+      if (!guideOn && archive) {
+        if (k === 'left' || k === 'rw') seek(-1);
+        else if (k === 'right' || k === 'ff') seek(1);
+        else if (k === 'enter' || k === 'play' || k === 'pause') {
+          if (video.paused) video.play();
+          else video.pause();
+          banner();
+        } else if (k === 'up' || k === 'pageup') zap(-1);
+        else if (k === 'down' || k === 'pagedown') zap(1);
+        else if (k === 'hold') channelRing(playing);
+        else if (k === 'back') {
+          selectFromPlaying();
+          showGuide(true);
+        }
+        return;
+      }
       if (!guideOn) {
         if (k === 'up' || k === 'pageup') zap(-1);
         else if (k === 'down' || k === 'pagedown') zap(1);
@@ -323,7 +526,8 @@ export function openIPTV() {
         else if (k === 'enter' || k === 'left' || k === 'right') {
           selectFromPlaying();
           showGuide(true);
-        } else if (k === 'hold' || k === 'yellow') toggleFav(playing);
+        } else if (k === 'hold') channelRing(playing);
+        else if (k === 'yellow') toggleFav(playing);
         else if (k === 'info') banner();
         return;
       }
@@ -350,7 +554,8 @@ export function openIPTV() {
           tune(list[row], list);
           showGuide(false);
           return;
-        } else if (k === 'hold' || k === 'yellow') return toggleFav(list[row]);
+        } else if (k === 'hold') return channelRing(list[row]);
+        else if (k === 'yellow') return toggleFav(list[row]);
       }
       draw();
     },

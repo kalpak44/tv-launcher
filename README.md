@@ -13,7 +13,9 @@ You set everything up from a phone or a computer by scanning the QR code on the 
   that changes corner on every photo. A web app opens behind a short splash screen.
 - **IPTV**: opens on the categories: Favorites, Recent, then the playlist's own
   categories in its order. Every channel shows what is on now and next, with a full
-  guide beside the list. Up and Down switch channels while you watch.
+  guide beside the list. Up and Down switch channels while you watch. Hold OK for a ring:
+  favorites, the archive (past shows by day, for channels the provider records), the
+  current show from its start, and the audio track when there is more than one.
 - **Media**: folders, a video player that resumes where you stopped, and a photo
   viewer. Hold OK for the same ring of actions as the Android client: filter, rename,
   info, rotate and delete, with OK pressed twice to delete.
@@ -30,7 +32,9 @@ every change to open TVs over server-sent events. The playlist address usually c
 a subscriber token. The server keeps it and never returns it to any client.
 
 Every 6 hours the server fetches the playlist. Every 12 hours it stream-parses the
-XMLTV guide, keeping only the channels the playlist plays. Channels are matched by
+XMLTV guide, keeping only the channels the playlist plays, back as far as their archive
+reaches. Flussonic archives are played as `…/video-<start>-<duration>.m3u8`, and an
+audio track is picked by asking Flussonic for `tracks-v1aN` instead of the muxed rendition. Channels are matched by
 name, and time-shifted copies such as `Channel +2` get the base channel's guide two
 hours later. Streams go through the server, because IPTV streams are usually plain
 `http` and an `https` page cannot load them. The server relays only URLs it has signed
@@ -49,7 +53,10 @@ The web app is plain JavaScript bundled for Chrome 68, the engine of webOS 5.
 | Home | Hold OK, then ◀ ▶, OK | Lift the app, slide it, drop it |
 | Home | ▲ | The QR code for the manage page, and what the phone sent |
 | IPTV guide | ◀ ▶ | Categories / channels |
-| IPTV guide | OK / Hold OK or yellow | Watch / add to or remove from favorites |
+| IPTV guide | OK / yellow | Watch / add to or remove from favorites |
+| IPTV | Hold OK | Ring: ▲ favorite, ◀ archive, ▶ from the start, ▼ audio track |
+| IPTV archive | ◀ ▶ / OK | Day / watch the show |
+| Archive playing | ◀ ▶, OK, Back | Seek (faster while held), pause, back to the guide |
 | IPTV watching | ▲ ▼, CH ± | Previous / next channel in the category |
 | IPTV watching | OK / Back | Guide / home |
 | Media | OK / Back | Open / up a folder |

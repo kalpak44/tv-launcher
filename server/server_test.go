@@ -10,7 +10,7 @@ import (
 )
 
 const samplePlaylist = `#EXTM3U
-#EXTINF:0 tvg-name="Первый канал" catchup="flussonic" group-title="Россия", Первый канал
+#EXTINF:0 tvg-name="Первый канал" catchup="flussonic" catchup-days="5" group-title="Россия", Первый канал
 http://example.test/243/video.m3u8?token=T
 #EXTINF:0 tvg-name="Первый канал +2" group-title="Россия", Первый канал +2
 http://example.test/701/video.m3u8?token=T
@@ -51,7 +51,7 @@ func TestParseM3UKeepsGroupOrderAndStableIDs(t *testing.T) {
 func TestParseEPGMatchesNamesShiftsAndWindow(t *testing.T) {
 	chans, _ := parseM3U(strings.NewReader(samplePlaylist))
 	from := time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
-	matches, icons, progs, err := parseEPG(strings.NewReader(sampleGuide), chans, from, from.Add(24*time.Hour))
+	matches, icons, progs, err := parseEPG(strings.NewReader(sampleGuide), chans, from, from.Add(24*time.Hour), from)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,5 +154,24 @@ func TestRouterServesPagesAndProxiesMedia(t *testing.T) {
 	resp, _ = http.Get(srv.URL + "/iptv/p?u=http%3A%2F%2Fevil.test%2F&s=forged")
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("unsigned relay must be refused, got %d", resp.StatusCode)
+	}
+}
+
+func TestArchiveURL(t *testing.T) {
+	chans, _ := parseM3U(strings.NewReader(samplePlaylist))
+	u, ok := archiveURL(chans[0], 1798494600, 3600)
+	if !ok || u != "http://example.test/243/video-1798494600-3600.m3u8?token=T" {
+		t.Fatalf("got %q %v", u, ok)
+	}
+	if _, ok := archiveURL(chans[2], 1, 1); ok {
+		t.Fatal("a channel without catchup has no archive")
+	}
+}
+
+func TestTrackSelection(t *testing.T) {
+	body := []byte("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\ntracks-v1a1a2/mono.m3u8?token=T\n")
+	got := string(tracksRe.ReplaceAll(body, []byte("tracks-v${1}a2/")))
+	if !strings.Contains(got, "tracks-v1a2/mono.m3u8") {
+		t.Fatalf("got %q", got)
 	}
 }

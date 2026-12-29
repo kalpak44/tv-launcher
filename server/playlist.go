@@ -21,6 +21,9 @@ type Channel struct {
 	TvgID string
 	// TvgName is the name the guide knows the channel by, when the playlist gives one.
 	TvgName string
+	// Catchup is the archive scheme ("flussonic"), and CatchupDays how far back it reaches.
+	Catchup     string
+	CatchupDays int
 }
 
 var attrRe = regexp.MustCompile(`([a-zA-Z0-9-]+)="([^"]*)"`)
@@ -54,6 +57,12 @@ func parseM3U(r io.Reader) (chans []Channel, groups []string) {
 					c.TvgID = m[2]
 				case "tvg-name":
 					c.TvgName = strings.TrimSpace(m[2])
+				case "catchup", "catchup-type":
+					c.Catchup = strings.ToLower(strings.TrimSpace(m[2]))
+				case "catchup-days", "timeshift":
+					if n, err := strconv.Atoi(strings.TrimSpace(m[2])); err == nil && n > c.CatchupDays {
+						c.CatchupDays = n
+					}
 				}
 			}
 			c.Name = name
@@ -112,6 +121,25 @@ func firstUnquotedComma(s string) int {
 		}
 	}
 	return -1
+}
+
+var playlistNameRe = regexp.MustCompile(`([^/]+)\.m3u8$`)
+
+// archiveURL turns a live address into a recording of [start, start+dur): flussonic
+// serves .../video.m3u8 as live and .../video-<start>-<duration>.m3u8 as a VOD of that span.
+func archiveURL(c Channel, start, dur int64) (string, bool) {
+	if c.CatchupDays == 0 || (c.Catchup != "flussonic" && c.Catchup != "fs" && c.Catchup != "") {
+		return "", false
+	}
+	path, query := c.URL, ""
+	if i := strings.IndexByte(path, '?'); i >= 0 {
+		path, query = path[:i], path[i:]
+	}
+	if !playlistNameRe.MatchString(path) {
+		return "", false
+	}
+	path = playlistNameRe.ReplaceAllString(path, "${1}-"+strconv.FormatInt(start, 10)+"-"+strconv.FormatInt(dur, 10)+".m3u8")
+	return path + query, true
 }
 
 func channelID(group, name string) string {

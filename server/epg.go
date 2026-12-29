@@ -25,7 +25,10 @@ type guideMatch struct {
 // only the channels the playlist plays and the programmes inside [from, to).
 // Guides list every <channel> before the first <programme>, so matching happens
 // once, when the first programme arrives.
-func parseEPG(r io.Reader, chans []Channel, from, to time.Time) (map[string]guideMatch, map[string]string, map[string][]Prog, error) {
+//
+// Descriptions are kept only for programmes ending after descFrom: the archive lists past
+// shows by title, and five days of descriptions would double the guide's memory.
+func parseEPG(r io.Reader, chans []Channel, from, to, descFrom time.Time) (map[string]guideMatch, map[string]string, map[string][]Prog, error) {
 	dec := xml.NewDecoder(r)
 	dec.Strict = false
 	dec.CharsetReader = func(_ string, in io.Reader) (io.Reader, error) { return in, nil }
@@ -37,7 +40,7 @@ func parseEPG(r io.Reader, chans []Channel, from, to time.Time) (map[string]guid
 	wanted := map[string]int{}
 	progs := map[string][]Prog{}
 
-	fromU, toU := from.Unix(), to.Unix()
+	fromU, toU, descU := from.Unix(), to.Unix(), descFrom.Unix()
 	for {
 		tok, err := dec.Token()
 		if err == io.EOF {
@@ -106,12 +109,11 @@ func parseEPG(r io.Reader, chans []Channel, from, to time.Time) (map[string]guid
 			if err := dec.DecodeElement(&p, &se); err != nil {
 				return nil, nil, nil, err
 			}
-			progs[id] = append(progs[id], Prog{
-				Start: start.Unix(),
-				Stop:  stop.Unix(),
-				Title: strings.TrimSpace(p.Title),
-				Desc:  truncate(strings.TrimSpace(p.Desc), 400),
-			})
+			pr := Prog{Start: start.Unix(), Stop: stop.Unix(), Title: strings.TrimSpace(p.Title)}
+			if stop.Unix()+int64(maxShift)*3600 > descU {
+				pr.Desc = truncate(strings.TrimSpace(p.Desc), 400)
+			}
+			progs[id] = append(progs[id], pr)
 		}
 	}
 	if matches == nil {

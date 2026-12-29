@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -71,6 +72,13 @@ func (p *proxy) relay(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *proxy) forward(w http.ResponseWriter, r *http.Request, target string) {
+	p.forwardTrack(w, r, target, 0)
+}
+
+// forwardTrack relays a channel's playlist with one audio track picked: flussonic names a
+// rendition tracks-v1a1a2 when it carries both audio tracks, and tracks-v1a2 serves the
+// second alone. Zero leaves the playlist as the provider sent it.
+func (p *proxy) forwardTrack(w http.ResponseWriter, r *http.Request, target string, audio int) {
 	pu, err := url.Parse(target)
 	if err != nil || (pu.Scheme != "http" && pu.Scheme != "https") {
 		http.Error(w, "unsupported stream URL", http.StatusBadRequest)
@@ -101,6 +109,9 @@ func (p *proxy) forward(w http.ResponseWriter, r *http.Request, target string) {
 			http.Error(w, "upstream: "+err.Error(), http.StatusBadGateway)
 			return
 		}
+		if audio > 0 {
+			body = tracksRe.ReplaceAll(body, []byte("tracks-v${1}a"+strconv.Itoa(audio)+"/"))
+		}
 		out := p.rewrite(body, resp.Request.URL)
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 		w.Header().Set("Cache-Control", "no-store")
@@ -121,7 +132,10 @@ func isPlaylist(ct, path string) bool {
 	return strings.Contains(ct, "mpegurl") || strings.HasSuffix(strings.ToLower(path), ".m3u8")
 }
 
-var uriAttrRe = regexp.MustCompile(`URI="([^"]*)"`)
+var (
+	uriAttrRe = regexp.MustCompile(`URI="([^"]*)"`)
+	tracksRe  = regexp.MustCompile(`tracks-v(\d+)(?:a\d+)+/`)
+)
 
 // rewrite points every URI in an HLS playlist back at this proxy, resolved against
 // the URL the playlist was finally served from, after redirects.

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -156,9 +157,18 @@ func newServer(cfg config, st *store, h *hub, tv *iptv, px *proxy) http.Handler 
 		writeJSONResp(w, r, tv.now(limit(ids, 200)))
 	})
 
+	// from/to pick a span for browsing the archive; without them, the next 12 hours.
 	mux.HandleFunc("GET /api/iptv/guide", func(w http.ResponseWriter, r *http.Request) {
 		now := time.Now().Unix()
-		ps := tv.programmes(r.URL.Query().Get("id"), now-3600, now+12*3600)
+		from, to := now-3600, now+12*3600
+		if f, err := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64); err == nil {
+			from = f
+			to = from + 26*3600
+		}
+		if t, err := strconv.ParseInt(r.URL.Query().Get("to"), 10, 64); err == nil && t > from && t-from <= 2*86400 {
+			to = t
+		}
+		ps := tv.programmes(r.URL.Query().Get("id"), from, to)
 		if ps == nil {
 			ps = []Prog{}
 		}
@@ -172,7 +182,25 @@ func newServer(cfg config, st *store, h *hub, tv *iptv, px *proxy) http.Handler 
 			return
 		}
 		// The channel URL comes from the stored playlist, never from the client.
-		px.forward(w, r, c.URL)
+		px.forwardTrack(w, r, c.URL, audioParam(r))
+	})
+	// An archived span of a channel; the address is built from the stored playlist.
+	mux.HandleFunc("GET /iptv/archive/{id}", func(w http.ResponseWriter, r *http.Request) {
+		c, ok := tv.channel(strings.TrimSuffix(r.PathValue("id"), ".m3u8"))
+		start, err1 := strconv.ParseInt(r.URL.Query().Get("start"), 10, 64)
+		end, err2 := strconv.ParseInt(r.URL.Query().Get("end"), 10, 64)
+		now := time.Now().Unix()
+		if !ok || err1 != nil || err2 != nil || end <= start || end-start > 8*3600 ||
+			start < now-int64(c.CatchupDays)*86400 || start > now {
+			http.Error(w, "no such recording", http.StatusNotFound)
+			return
+		}
+		u, ok := archiveURL(c, start, min(end, now)-start)
+		if !ok {
+			http.Error(w, "this channel has no archive", http.StatusNotFound)
+			return
+		}
+		px.forwardTrack(w, r, u, audioParam(r))
 	})
 	mux.HandleFunc("GET /iptv/p", px.relay)
 
@@ -267,6 +295,15 @@ func writeJSONResp(w http.ResponseWriter, r *http.Request, v any) {
 		return
 	}
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// audioParam is the ?audio= track number, 1 to 8; anything else means the default mix.
+func audioParam(r *http.Request) int {
+	n, err := strconv.Atoi(r.URL.Query().Get("audio"))
+	if err != nil || n < 1 || n > 8 {
+		return 0
+	}
+	return n
 }
 
 func validURL(s string) bool {

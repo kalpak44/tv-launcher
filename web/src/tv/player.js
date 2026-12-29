@@ -11,12 +11,15 @@ export function playHLS(video, url, onFail) {
   let tries = 0;
   let dead = false;
   let native = false;
+  let master = '';
 
   const nativeOK = () => !!video.canPlayType('application/vnd.apple.mpegurl');
 
   async function start() {
     if (dead) return;
-    if (!native) native = !Hls.isSupported() || ((await needsNative(url)) && nativeOK());
+    if (!master) master = await fetchText(url);
+    if (dead) return;
+    if (!native) native = !Hls.isSupported() || (needsNative(master) && nativeOK());
     if (dead) return;
     if (tries === 0) report('playback-start', { url, mode: native ? 'native' : 'hls.js' });
     if (native) startNative();
@@ -76,6 +79,24 @@ export function playHLS(video, url, onFail) {
 
   start();
   return {
+    // audio lists the tracks a viewer can pick: renditions the playlist declares (hls.js),
+    // or those the TV's own player exposes. Flussonic's muxed tracks are counted by
+    // flussonicAudio instead, since picking one means asking the server for another URL.
+    audio() {
+      if (hls && hls.audioTracks && hls.audioTracks.length > 1) {
+        return hls.audioTracks.map((t, i) => ({ label: t.name || t.lang || 'Audio ' + (i + 1), on: i === hls.audioTrack }));
+      }
+      const at = video.audioTracks;
+      if (at && at.length > 1) {
+        return Array.prototype.map.call(at, (t, i) => ({ label: t.label || t.language || 'Audio ' + (i + 1), on: t.enabled }));
+      }
+      return [];
+    },
+    setAudio(i) {
+      if (hls && hls.audioTracks && hls.audioTracks.length > 1) hls.audioTrack = i;
+      else if (video.audioTracks) Array.prototype.forEach.call(video.audioTracks, (t, j) => (t.enabled = j === i));
+    },
+    flussonicAudio: () => flussonicAudio(master),
     stop() {
       dead = true;
       stopHls();
@@ -95,14 +116,16 @@ function isCodecError(data) {
   );
 }
 
-// needsNative reads the master playlist's CODECS and asks Media Source about each one.
-async function needsNative(url) {
-  let text;
+async function fetchText(url) {
   try {
-    text = await (await fetch(url)).text();
+    return await (await fetch(url)).text();
   } catch (e) {
-    return false;
+    return '';
   }
+}
+
+// needsNative asks Media Source about each codec the master playlist declares.
+function needsNative(text) {
   const m = /CODECS="([^"]+)"/.exec(text);
   if (!m || !window.MediaSource) return false;
   return m[1].split(',').some((c) => {
@@ -110,6 +133,17 @@ async function needsNative(url) {
     const audio = /^(mp4a|ac-3|ec-3|opus|flac)/i.test(c);
     return !MediaSource.isTypeSupported((audio ? 'audio' : 'video') + '/mp4; codecs="' + c + '"');
   });
+}
+
+// flussonicAudio counts the audio tracks in a rendition named tracks-v1a1a2/, or after the
+// server has picked one, tracks-v1a2/ (which reports the original count via CODECS).
+function flussonicAudio(text) {
+  const m = /tracks-v\d+((?:a\d+)+)\//.exec(decodeURIComponent(text));
+  if (!m) return 0;
+  const named = m[1].match(/a\d+/g).length;
+  const codecs = /CODECS="([^"]+)"/.exec(text);
+  const declared = codecs ? codecs[1].split(',').filter((c) => /^(mp4a|ac-3|ec-3|opus)/i.test(c.trim())).length : 0;
+  return Math.max(named, declared);
 }
 
 export function play(video) {

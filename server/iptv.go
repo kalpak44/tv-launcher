@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -18,6 +19,8 @@ const (
 	guideEvery    = 12 * time.Hour
 	guidePast     = 6 * time.Hour
 	guideAhead    = 48 * time.Hour
+	// maxArchiveDays caps how much of the guide's past is kept for browsing the archive.
+	maxArchiveDays = 7
 )
 
 type catalog struct {
@@ -190,8 +193,16 @@ func (t *iptv) loadGuide(ctx context.Context, src string) {
 			progs   map[string][]Prog
 		)
 		now := time.Now()
-		matches, icons, progs, err = parseEPG(body, chans, now.Add(-guidePast), now.Add(guideAhead))
+		past := guidePast
+		for _, c := range chans {
+			if d := time.Duration(min(c.CatchupDays, maxArchiveDays)) * 24 * time.Hour; d > past {
+				past = d
+			}
+		}
+		matches, icons, progs, err = parseEPG(body, chans, now.Add(-past), now.Add(guideAhead), now.Add(-guidePast))
 		body.Close()
+		// Parsing a large guide leaves a peak the process would otherwise keep reserved.
+		defer debug.FreeOSMemory()
 		if err == nil {
 			for _, p := range progs {
 				sort.Slice(p, func(i, j int) bool { return p[i].Start < p[j].Start })
@@ -232,7 +243,8 @@ type channelsView struct {
 	Channels [][]any    `json:"channels"`
 }
 
-// channels returns the list compactly: [id, number, name, group index, logo, has guide].
+// channels returns the list compactly: [id, number, name, group index, logo, has guide,
+// archive days].
 func (t *iptv) channels() channelsView {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
@@ -251,7 +263,11 @@ func (t *iptv) channels() channelsView {
 		if guided && len(t.cat.progs[m.epgID]) > 0 {
 			g = 1
 		}
-		out = append(out, []any{c.ID, c.Num, c.Name, gi[c.Group], logo, g})
+		days := 0
+		if _, ok := archiveURL(c, 0, 1); ok {
+			days = c.CatchupDays
+		}
+		out = append(out, []any{c.ID, c.Num, c.Name, gi[c.Group], logo, g, days})
 	}
 	groups := t.cat.groups
 	if groups == nil {
