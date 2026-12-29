@@ -6,6 +6,7 @@ import { homeScreen, showPaste } from './home.js';
 import { showScreensaver, screensaverOn, hideScreensaver } from './screensaver.js';
 import { iptvUpdated, iptvConfigChanged } from './iptv.js';
 import { mediaConfigChanged } from './media.js';
+import { reportCapabilities } from './diag.js';
 
 async function boot() {
   let cfg;
@@ -22,6 +23,7 @@ async function boot() {
   setConfig(cfg);
   push(homeScreen());
   listen();
+  reportCapabilities();
   setInterval(checkIdle, 15000);
 }
 

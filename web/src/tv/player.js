@@ -2,6 +2,7 @@
 // HEVC HDR or AC-3, while the TV's own HLS player can. Each stream therefore goes to
 // hls.js only when Media Source supports its codecs, and to the native player otherwise.
 import Hls from 'hls.js';
+import { report } from './diag.js';
 
 const RETRIES = 3;
 
@@ -17,6 +18,7 @@ export function playHLS(video, url, onFail) {
     if (dead) return;
     if (!native) native = !Hls.isSupported() || ((await needsNative(url)) && nativeOK());
     if (dead) return;
+    if (tries === 0) report('playback-start', { url, mode: native ? 'native' : 'hls.js' });
     if (native) startNative();
     else startHls();
   }
@@ -25,6 +27,7 @@ export function playHLS(video, url, onFail) {
     hls = new Hls({ maxBufferLength: 30, backBufferLength: 30, liveSyncDurationCount: 3, enableWorker: true });
     hls.on(Hls.Events.ERROR, (_e, data) => {
       if (!data.fatal) return;
+      report('playback-error', { url, mode: 'hls.js', type: data.type, details: data.details, reason: String(data.reason || (data.error && data.error.message) || '') });
       // A codec Media Source refuses will not work on a retry; the native player may.
       if (isCodecError(data) && nativeOK()) {
         stopHls();
@@ -45,7 +48,11 @@ export function playHLS(video, url, onFail) {
   }
 
   function startNative() {
-    video.onerror = () => retry(video.error && video.error.code === 4 ? 'this TV cannot decode the stream' : 'playback error');
+    video.onerror = () => {
+      const e = video.error || {};
+      report('playback-error', { url, mode: 'native', code: e.code, message: e.message || '' });
+      retry(e.code === 4 ? 'this TV cannot decode the stream' : 'playback error');
+    };
     video.src = url;
     play(video);
   }

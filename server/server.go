@@ -196,6 +196,10 @@ func newServer(cfg config, st *store, h *hub, tv *iptv, px *proxy) http.Handler 
 		writeJSONResp(w, r, st.getPastes())
 	})
 
+	dg := &diag{}
+	mux.HandleFunc("POST /api/diag", dg.add)
+	mux.HandleFunc("GET /api/diag", dg.list)
+
 	mux.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		fl, ok := w.(http.Flusher)
 		if !ok {
