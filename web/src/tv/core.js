@@ -220,6 +220,91 @@ export function menu(title, items, opts) {
   return screen;
 }
 
+// ---------------------------------------------------------------- ring
+
+const DIRS = ['up', 'left', 'right', 'down'];
+
+// ring is the hold-OK menu: up to four actions around a hub, one per arrow. The arrow
+// picks the action on that side, OK runs it, Back closes. A `danger` action asks for OK
+// a second time, so one slip of the remote never deletes anything.
+// options: [{ dir, icon, label, danger, run }]; opts: { hint, confirm, focus }.
+export function ring(options, opts) {
+  opts = opts || {};
+  const hint = opts.hint || 'Choose with\nthe arrows';
+  const confirmText = opts.confirm || 'OK again\nto delete';
+  const root = el('div', 'overlay ring-overlay');
+  root.innerHTML =
+    '<div class="ring">' +
+    options
+      .map((o) => '<div class="ring-opt ring-' + o.dir + (o.danger ? ' danger' : '') + '" data-i="' + o.dir + '">' + o.icon + '</div>')
+      .join('') +
+    '<div class="ring-hub"></div></div>';
+  const hub = root.querySelector('.ring-hub');
+  let focused = options.find((o) => o.dir === opts.focus) || null;
+  let confirming = false;
+  let closing = false;
+
+  function draw() {
+    options.forEach((o) => root.querySelector('.ring-' + o.dir).classList.toggle('focus', o === focused));
+    hub.textContent = !focused ? hint : confirming ? confirmText : focused.label;
+    hub.classList.toggle('confirm', confirming);
+  }
+
+  function pick(o) {
+    if (!o || o === focused) return;
+    focused = o;
+    confirming = false;
+    draw();
+  }
+
+  function run() {
+    if (!focused || closing) return;
+    if (focused.danger && !confirming) {
+      confirming = true;
+      draw();
+      hub.classList.remove('pulse');
+      void hub.offsetWidth;
+      hub.classList.add('pulse');
+      return;
+    }
+    close(focused.run);
+  }
+
+  function close(then) {
+    closing = true;
+    root.classList.add('closing');
+    setTimeout(() => {
+      pop(screen);
+      if (then) then();
+    }, 140);
+  }
+
+  const screen = {
+    el: root,
+    idleOK: () => true,
+    onShow() {
+      draw();
+      // Next frame, so the actions fly out from the hub instead of appearing in place.
+      requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('open')));
+    },
+    onKey(k) {
+      if (closing) return;
+      if (k === 'back') return close(opts.onCancel);
+      if (k === 'enter') return run();
+      if (DIRS.indexOf(k) >= 0) pick(options.find((o) => o.dir === k));
+    },
+    onPoint(t) {
+      pick(options.find((o) => o.dir === t.dataset.i));
+    },
+    onClick(t) {
+      pick(options.find((o) => o.dir === t.dataset.i));
+      run();
+    },
+  };
+  push(screen);
+  return screen;
+}
+
 // toast shows a short message over whatever is on screen.
 let toastTimer = null;
 export function toast(msg) {

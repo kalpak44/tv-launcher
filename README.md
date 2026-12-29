@@ -8,14 +8,15 @@ You set everything up from a phone or a computer by scanning the QR code on the 
 ![Home: clock and greeting over a mountain lake, a dock of five tiles](docs/screenshots/home.jpg)
 
 - **Dock**: web apps such as Lampa or CouchTube, plus the built-in IPTV and Media.
-  Hold OK on a tile to move or remove it.
+  Hold OK on a tile and it lifts and jiggles; the arrows slide it along the dock.
 - **Waiting screen**: after a few idle minutes, photos pan and crossfade with a clock
   that changes corner on every photo. A web app opens behind a short splash screen.
 - **IPTV**: opens on the categories: Favorites, Recent, then the playlist's own
   categories in its order. Every channel shows what is on now and next, with a full
   guide beside the list. Up and Down switch channels while you watch.
 - **Media**: folders, a video player that resumes where you stopped, and a photo
-  viewer. You can rename, rotate and move files to the trash, as in the Android client.
+  viewer. Hold OK for the same ring of actions as the Android client: filter, rename,
+  info, rotate and delete, with OK pressed twice to delete.
 - **Manage page** at `/manage`: add, edit, reorder and remove apps; paste the playlist
   and the guide address; set the media server; choose which categories appear; send a
   link to the TV.
@@ -45,17 +46,18 @@ The web app is plain JavaScript bundled for Chrome 68, the engine of webOS 5.
 | Where | Key | Does |
 |---|---|---|
 | Home | ◀ ▶ / OK | Choose / open an app |
-| Home | Hold OK | Move or remove the app |
+| Home | Hold OK, then ◀ ▶, OK | Lift the app, slide it, drop it |
 | Home | ▲ | The QR code for the manage page, and what the phone sent |
 | IPTV guide | ◀ ▶ | Categories / channels |
 | IPTV guide | OK / Hold OK or yellow | Watch / add to or remove from favorites |
 | IPTV watching | ▲ ▼, CH ± | Previous / next channel in the category |
 | IPTV watching | OK / Back | Guide / home |
 | Media | OK / Back | Open / up a folder |
-| Media | Hold OK | Filter, sort, info, rename, delete |
+| Media | Hold OK | Ring: ▲ filter, ◀ rename, ▶ info, ▼ delete (OK twice) |
+| Media | Green | Sort by name, newest or largest |
 | Video | OK, ◀ ▶ | Pause, seek (faster while held) |
-| Video | ▲ or Hold OK | Start over, next, audio and subtitle tracks the browser exposes |
-| Photos | ◀ ▶ / Hold OK | Previous, next / rotate, delete |
+| Video | ▲ or Hold OK | Ring: ◀ start over, ▶ next, ▲ audio and subtitles the browser exposes |
+| Photos | ◀ ▶ / Hold OK | Previous, next / ring: ◀ ▶ rotate, ▲ info, ▼ delete |
 
 The browser's own player decides which audio and subtitle tracks of an MKV file it
 exposes. On many TVs it shows only the default ones.

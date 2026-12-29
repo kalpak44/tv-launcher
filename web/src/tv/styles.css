@@ -172,7 +172,6 @@ body {
   font-size: 2.2rem;
   font-weight: 600;
   height: 3rem;
-  margin-bottom: 1.4rem;
 }
 
 .dock {
@@ -188,7 +187,7 @@ body {
   margin: 0 0.8rem;
   border-radius: 1.4rem;
   overflow: hidden;
-  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), left 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   box-shadow: 0 0.5rem 1.4rem rgba(0, 0, 0, 0.35);
 }
 
@@ -229,9 +228,49 @@ body {
   z-index: 2;
 }
 
+/* A lifted tile jiggles; neighbours slide through `left` so the transform stays free. */
+.tile {
+  left: 0;
+}
+
 .tile.moving {
-  transform: scale(1.14) translateY(-1.6rem);
-  box-shadow: 0 0 0 0.3rem var(--accent), 0 2rem 3rem rgba(0, 0, 0, 0.6);
+  transform: scale(1.18);
+  box-shadow: 0 0 0 0.3rem #fff, 0 2.2rem 3.4rem rgba(0, 0, 0, 0.6);
+  animation: jiggle 0.13s ease-in-out infinite alternate;
+  z-index: 3;
+}
+
+@keyframes jiggle {
+  from {
+    transform: scale(1.18) rotate(-1.6deg);
+  }
+  to {
+    transform: scale(1.18) rotate(1.6deg);
+  }
+}
+
+.title-row {
+  position: relative;
+  height: 3rem;
+  margin-bottom: 1.4rem;
+}
+
+.move-hint {
+  position: absolute;
+  right: calc(50% - 38rem);
+  top: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 2rem;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 1.1rem;
+  font-weight: 600;
+  white-space: pre;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.move-hint.on {
+  opacity: 1;
 }
 
 .dock-hint {
@@ -310,6 +349,161 @@ body {
   color: #fff;
   margin-bottom: 1rem;
   outline: none;
+}
+
+/* The hold-OK ring: actions fly out from the hub to their sides, one after another. */
+
+.ring-overlay {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.ring-overlay.open {
+  opacity: 1;
+}
+
+.ring-overlay.closing {
+  opacity: 0;
+}
+
+.ring {
+  position: relative;
+  width: 41rem;
+  height: 41rem;
+  border-radius: 50%;
+  background: rgba(28, 28, 30, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 2rem 5rem rgba(0, 0, 0, 0.55);
+  transform: scale(0.7);
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ring-overlay.open .ring {
+  transform: scale(1);
+}
+
+.ring-overlay.closing .ring {
+  transform: scale(0.85);
+  transition-duration: 0.14s;
+}
+
+.ring-hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 15.5rem;
+  height: 15.5rem;
+  margin: -7.75rem 0 0 -7.75rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: pre-line;
+  font-size: 1.5rem;
+  font-weight: 600;
+  padding: 0 1.5rem;
+  box-sizing: border-box;
+  transition: background 0.2s;
+}
+
+.ring-hub.confirm {
+  background: #ff453a;
+}
+
+.ring-hub.pulse {
+  animation: pulse 0.28s ease;
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.ring-opt {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9.2rem;
+  height: 9.2rem;
+  margin: -4.6rem 0 0 -4.6rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: translate(0, 0);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s, background 0.2s;
+}
+
+.ring-opt svg {
+  width: 3.75rem;
+  height: 3.75rem;
+  fill: #fff;
+}
+
+.ring-opt.danger svg {
+  fill: #ff453a;
+}
+
+.ring-overlay.open .ring-opt {
+  opacity: 1;
+}
+
+.ring-overlay.open .ring-up {
+  transform: translate(0, -14rem);
+  transition-delay: 0.06s;
+}
+
+.ring-overlay.open .ring-left {
+  transform: translate(-14rem, 0);
+  transition-delay: 0.11s;
+}
+
+.ring-overlay.open .ring-right {
+  transform: translate(14rem, 0);
+  transition-delay: 0.16s;
+}
+
+.ring-overlay.open .ring-down {
+  transform: translate(0, 14rem);
+  transition-delay: 0.21s;
+}
+
+.ring-overlay.open .ring-opt.focus {
+  background: rgba(255, 255, 255, 0.95);
+  transition-delay: 0s;
+}
+
+.ring-overlay.open .ring-opt.focus svg {
+  fill: #111;
+}
+
+.ring-overlay.open .ring-opt.danger.focus {
+  background: #ff453a;
+}
+
+.ring-overlay.open .ring-opt.danger.focus svg {
+  fill: #fff;
+}
+
+.ring-overlay.open .ring-up.focus {
+  transform: translate(0, -14rem) scale(1.16);
+}
+
+.ring-overlay.open .ring-left.focus {
+  transform: translate(-14rem, 0) scale(1.16);
+}
+
+.ring-overlay.open .ring-right.focus {
+  transform: translate(14rem, 0) scale(1.16);
+}
+
+.ring-overlay.open .ring-down.focus {
+  transform: translate(0, 14rem) scale(1.16);
 }
 
 .toast {

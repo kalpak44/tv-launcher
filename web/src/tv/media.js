@@ -1,17 +1,18 @@
 // Media: the home-media-tv server's folders, with a video player and a photo viewer.
 // Rename, rotate and trash go to the server as the Android client does.
 import { get, post, esc } from '../shared/api.js';
-import { state, el, push, pop, menu, toast, fmtDuration, store } from './core.js';
+import { state, el, push, pop, menu, ring, toast, fmtDuration, store } from './core.js';
+import { icon } from './icons.js';
 import { play } from './player.js';
 import { qrSVG, manageURL } from './manage-overlay.js';
 
 const COLS = 6;
 const PAGE = 240;
 const FILTERS = [
-  { label: 'Everything', type: '' },
-  { label: 'Videos', type: 'video' },
-  { label: 'Photos', type: 'image' },
-  { label: 'Music', type: 'audio' },
+  { label: 'Everything', type: '', dir: 'up', icon: 'folder' },
+  { label: 'Videos', type: 'video', dir: 'left', icon: 'video' },
+  { label: 'Photos', type: 'image', dir: 'right', icon: 'image' },
+  { label: 'Music', type: 'audio', dir: 'down', icon: 'audio' },
 ];
 const SORTS = [
   { label: 'Name', key: 'name' },
@@ -31,7 +32,7 @@ const raw = (path) => api('raw', { path });
 
 export function openMedia() {
   const root = el('div', 'media');
-  root.innerHTML = '<div class="media-head"><div class="media-path"></div><div class="media-meta"></div></div><div class="media-grid"></div><div class="media-keys">OK open · Hold OK actions · Back up</div>';
+  root.innerHTML = '<div class="media-head"><div class="media-path"></div><div class="media-meta"></div></div><div class="media-grid"></div><div class="media-keys">OK open · Hold OK actions · Green sort · Back up</div>';
   const $ = (s) => root.querySelector(s);
   const grid = $('.media-grid');
   let path = '/';
@@ -158,24 +159,29 @@ export function openMedia() {
     load(t.focus);
   }
 
+  // The ring the Android client opens on hold OK: filter, rename, info, delete.
   function actions(it) {
-    const list = [
-      {
-        label: 'Show: ' + FILTERS[filter].label,
-        run: () => menu('Show', FILTERS.map((f, i) => ({ label: f.label, run: () => { filter = i; load(); } })), { focus: filter }),
-      },
-      {
-        label: 'Sort: ' + SORTS[sort].label,
-        run: () => menu('Sort by', SORTS.map((s, i) => ({ label: s.label, run: () => { sort = i; load(); } })), { focus: sort }),
-      },
-    ];
+    const opts = [{ dir: 'up', icon: icon('filter'), label: 'Show', run: filterRing }];
     if (it) {
-      list.push({ label: 'Info', run: () => info(it) });
-      list.push({ label: 'Rename', run: () => rename(it, () => load(dirOf(it.path) + '/' + it.name)) });
-      list.push({ label: 'Delete', danger: true, run: () => trash(it, () => load()) });
+      opts.push({ dir: 'left', icon: icon('edit'), label: 'Rename', run: () => rename(it, () => load(dirOf(it.path) + '/' + it.name)) });
+      opts.push({ dir: 'right', icon: icon('info'), label: 'Info', run: () => info(it) });
+      opts.push({ dir: 'down', icon: icon('delete'), label: 'Delete', danger: true, run: () => trash(it, () => load()) });
     }
-    list.push({ label: 'Cancel' });
-    menu(it ? it.name : 'Media', list);
+    ring(opts);
+  }
+
+  // A second ring: which kind of file the folder shows. It opens on the choice in force.
+  function filterRing() {
+    ring(
+      FILTERS.map((f, i) => ({ dir: f.dir, icon: icon(f.icon), label: f.label, run: () => { filter = i; load(); } })),
+      { hint: 'Show', focus: FILTERS[filter].dir }
+    );
+  }
+
+  function cycleSort() {
+    sort = (sort + 1) % SORTS.length;
+    toast('Sorted by ' + SORTS[sort].label.toLowerCase());
+    load(items[focus] && items[focus].path);
   }
 
   const screen = {
@@ -188,6 +194,7 @@ export function openMedia() {
       if (k === 'back') return up();
       if (!n) {
         if (k === 'hold') actions(null);
+        else if (k === 'green') cycleSort();
         return;
       }
       if (k === 'left' && focus % COLS) focus--;
@@ -198,6 +205,7 @@ export function openMedia() {
       else if (k === 'pagedown') focus = Math.min(n - 1, focus + COLS * 3);
       else if (k === 'enter') return open(items[focus]);
       else if (k === 'hold' || k === 'blue') return actions(items[focus]);
+      else if (k === 'green') return cycleSort();
       draw(false);
     },
     onPoint(t) {
@@ -274,23 +282,15 @@ function rename(it, done) {
   push(screen);
 }
 
-// trash asks twice, as the Android client does, then moves the file to the server's trash.
+// trash moves a file to the server's trash; the ring has already asked for OK twice.
 function trash(it, done) {
-  menu('Delete ' + it.name + '?', [
-    {
-      label: 'Move to trash',
-      danger: true,
-      run: () =>
-        post(api('trash', { path: it.path })).then(
-          () => {
-            toast('Moved to trash');
-            done();
-          },
-          (e) => toast('Not deleted: ' + e.message)
-        ),
+  post(api('trash', { path: it.path })).then(
+    () => {
+      toast('Moved to trash');
+      done();
     },
-    { label: 'Cancel' },
-  ], { focus: 1 });
+    (e) => toast('Not deleted: ' + e.message)
+  );
 }
 
 // ---------------------------------------------------------------- player
@@ -379,34 +379,35 @@ function openPlayer(it, list) {
   }
 
   function actions() {
-    const items = [{ label: 'Start over', run: () => { video.currentTime = 0; play(video); } }];
-    if (next()) items.push({ label: 'Next: ' + next().name, run: playNext });
+    const opts = [{ dir: 'left', icon: icon('restart'), label: 'Start over', run: () => { video.currentTime = 0; play(video); } }];
+    if (next()) opts.push({ dir: 'right', icon: icon('next'), label: 'Next video', run: playNext });
+    if (trackItems().length) opts.push({ dir: 'up', icon: icon('tracks'), label: 'Audio &\nsubtitles', run: () => menu('Audio & subtitles', trackItems()) });
+    ring(opts);
+  }
+
+  // The tracks the browser exposes; many TVs list only the default ones for MKV.
+  function trackItems() {
+    const items = [];
     const at = video.audioTracks;
     if (at && at.length > 1) {
-      items.push({
-        label: 'Audio',
-        run: () =>
-          menu('Audio', Array.prototype.map.call(at, (t, i) => ({
-            label: (t.label || t.language || 'Track ' + (i + 1)) + (t.enabled ? ' ✓' : ''),
-            run: () => Array.prototype.forEach.call(at, (x, j) => (x.enabled = j === i)),
-          }))),
-      });
+      Array.prototype.forEach.call(at, (t, i) =>
+        items.push({
+          label: 'Audio: ' + (t.label || t.language || 'Track ' + (i + 1)) + (t.enabled ? ' ✓' : ''),
+          run: () => Array.prototype.forEach.call(at, (x, j) => (x.enabled = j === i)),
+        })
+      );
     }
     const tt = video.textTracks;
     if (tt && tt.length) {
-      items.push({
-        label: 'Subtitles',
-        run: () =>
-          menu('Subtitles', [{ label: 'Off', run: () => Array.prototype.forEach.call(tt, (x) => (x.mode = 'disabled')) }].concat(
-            Array.prototype.map.call(tt, (t, i) => ({
-              label: t.label || t.language || 'Track ' + (i + 1),
-              run: () => Array.prototype.forEach.call(tt, (x, j) => (x.mode = j === i ? 'showing' : 'disabled')),
-            }))
-          )),
-      });
+      items.push({ label: 'Subtitles: off', run: () => Array.prototype.forEach.call(tt, (x) => (x.mode = 'disabled')) });
+      Array.prototype.forEach.call(tt, (t, i) =>
+        items.push({
+          label: 'Subtitles: ' + (t.label || t.language || 'Track ' + (i + 1)) + (t.mode === 'showing' ? ' ✓' : ''),
+          run: () => Array.prototype.forEach.call(tt, (x, j) => (x.mode = j === i ? 'showing' : 'disabled')),
+        })
+      );
     }
-    items.push({ label: 'Close' });
-    menu(cur.name, items);
+    return items;
   }
 
   const screen = {
@@ -501,11 +502,13 @@ function openPhotos(list, start, onClose) {
         i++;
         show();
       } else if (k === 'hold' || k === 'enter' || k === 'blue') {
-        menu(list[i].name, [
-          { label: 'Rotate left', run: () => rotate('ccw') },
-          { label: 'Rotate right', run: () => rotate('cw') },
-          { label: 'Info', run: () => info(list[i]) },
+        ring([
+          { dir: 'up', icon: icon('info'), label: 'Info', run: () => info(list[i]) },
+          { dir: 'left', icon: icon('rotateLeft'), label: 'Rotate left', run: () => rotate('ccw') },
+          { dir: 'right', icon: icon('rotateRight'), label: 'Rotate right', run: () => rotate('cw') },
           {
+            dir: 'down',
+            icon: icon('delete'),
             label: 'Delete',
             danger: true,
             run: () =>
@@ -516,7 +519,6 @@ function openPhotos(list, start, onClose) {
                 show();
               }),
           },
-          { label: 'Close' },
         ]);
       }
     },

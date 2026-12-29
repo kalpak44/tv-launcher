@@ -25,7 +25,7 @@ export function homeScreen() {
     '  <div class="when"><div class="greet"></div><div class="clock"></div><div class="date"></div></div>' +
     '  <div class="pills"><div class="pill" data-i="pill">Manage from phone</div></div>' +
     '</div>' +
-    '<div class="home-bottom"><div class="app-title"></div><div class="dock glass"></div><div class="dock-hint"></div></div>';
+    '<div class="home-bottom"><div class="title-row"><div class="app-title"></div><div class="move-hint">◀ ▶  Move     OK  Done</div></div><div class="dock glass"></div><div class="dock-hint"></div></div>';
 
   const $ = (s) => root.querySelector(s);
   const walls = root.querySelectorAll('.wall');
@@ -64,7 +64,7 @@ export function homeScreen() {
     const cur = t[focus];
     $('.app-title').textContent = zone === 'dock' && cur ? cur.name : '';
     $('.dock-hint').textContent =
-      moving >= 0 ? '◀ ▶ move   ·   OK done' : zone === 'dock' && cur && cur.kind !== 'add' ? 'Hold OK to move or remove' : '';
+      moving < 0 && zone === 'dock' && cur && cur.kind !== 'add' ? 'Hold OK to move' : '';
     $('.pill').classList.toggle('focus', zone === 'pills');
     $('.glow').style.background = cur && zone === 'dock' ? 'radial-gradient(ellipse at 50% 100%, ' + cur.color + '66, transparent 65%)' : 'none';
   }
@@ -104,40 +104,59 @@ export function homeScreen() {
     splash(a);
   }
 
-  function editMenu(i) {
-    const a = apps()[i];
-    if (!a) return;
-    menu(a.name, [
-      { label: 'Move', run: () => { moving = i; drawDock(); } },
-      {
-        label: 'Remove from home',
-        danger: true,
-        run: () =>
-          menu('Remove ' + a.name + '?', [
-            { label: 'Remove', danger: true, run: () => saveApps(apps().filter((x) => x.id !== a.id)) },
-            { label: 'Cancel' },
-          ], { focus: 1 }),
-      },
-      { label: 'Edit or add apps from phone', run: manageOverlay },
-      { label: 'Cancel' },
-    ]);
+  // Hold OK lifts the tile and it jiggles, as on the Android launcher: the arrows slide it
+  // along the dock, OK or Back drops it and saves the order.
+  function startMove(i) {
+    if (i >= apps().length || apps().length < 2) return;
+    moving = i;
+    const t = dock.children[i];
+    t.classList.add('moving');
+    $('.move-hint').classList.add('on');
+    $('.dock-hint').textContent = '';
+  }
+
+  function finishMove() {
+    const t = dock.children[moving];
+    if (t) t.classList.remove('moving');
+    moving = -1;
+    $('.move-hint').classList.remove('on');
+    saveApps(apps());
+    drawDock();
+  }
+
+  // moveBy swaps the lifted tile with its neighbour, and both slide from their old spots.
+  function moveBy(d) {
+    const list = apps().slice();
+    const i = moving;
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    const tiles = Array.prototype.slice.call(dock.children);
+    const before = tiles.map((t) => t.offsetLeft);
+    const a = tiles[i];
+    const b = tiles[j];
+    if (d > 0) dock.insertBefore(b, a);
+    else dock.insertBefore(a, b);
+    tiles.forEach((t, k) => {
+      const dx = before[k] - t.offsetLeft;
+      if (!dx) return;
+      t.style.transition = 'none';
+      t.style.left = dx + 'px';
+      void t.offsetWidth;
+      t.style.transition = '';
+      t.style.left = '0px';
+    });
+    const tmp = list[i];
+    list[i] = list[j];
+    list[j] = tmp;
+    state.config.apps = list;
+    Array.prototype.forEach.call(dock.children, (t, k) => (t.dataset.i = k));
+    moving = j;
+    focus = j;
+    $('.app-title').textContent = list[j].name;
   }
 
   function step(d) {
-    const n = tiles().length;
-    if (moving >= 0) {
-      const list = apps().slice();
-      const j = moving + d;
-      if (j < 0 || j >= list.length) return;
-      const tmp = list[moving];
-      list[moving] = list[j];
-      list[j] = tmp;
-      state.config.apps = list;
-      moving = j;
-      focus = j;
-    } else {
-      focus = Math.max(0, Math.min(n - 1, focus + d));
-    }
+    focus = Math.max(0, Math.min(tiles().length - 1, focus + d));
     drawDock();
   }
 
@@ -153,13 +172,9 @@ export function homeScreen() {
     },
     onKey(k) {
       if (moving >= 0) {
-        if (k === 'left') step(-1);
-        else if (k === 'right') step(1);
-        else if (k === 'enter' || k === 'back' || k === 'hold') {
-          moving = -1;
-          saveApps(apps());
-          drawDock();
-        }
+        if (k === 'left') moveBy(-1);
+        else if (k === 'right') moveBy(1);
+        else if (k === 'enter' || k === 'back' || k === 'hold') finishMove();
         return;
       }
       if (zone === 'pills') {
@@ -174,7 +189,7 @@ export function homeScreen() {
         zone = 'pills';
         drawDock();
       } else if (k === 'enter') launch(tiles()[focus]);
-      else if (k === 'hold' || k === 'blue') editMenu(focus);
+      else if (k === 'hold' || k === 'blue') startMove(focus);
     },
     onPoint(t) {
       if (moving >= 0) return;
