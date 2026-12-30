@@ -259,6 +259,9 @@ func newServer(cfg config, st *store, h *hub, tv *iptv, px *proxy) http.Handler 
 		}
 	})
 
+	mux.HandleFunc("GET /msx/start.json", msxStart())
+	mux.HandleFunc("GET /start.json", msxStart())
+
 	mux.Handle("GET /", staticHandler(cfg.webDir))
 	return mux
 }

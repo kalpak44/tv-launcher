@@ -175,3 +175,19 @@ func TestTrackSelection(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestMSXStartUsesTheAskedAddress(t *testing.T) {
+	r := httptest.NewRequest("GET", "http://192.168.1.7:8093/msx/start.json", nil)
+	w := httptest.NewRecorder()
+	msxStart()(w, r)
+	if !strings.Contains(w.Body.String(), `"action":"link:http://192.168.1.7:8093/"`) {
+		t.Fatalf("got %s", w.Body.String())
+	}
+	r = httptest.NewRequest("GET", "http://launcher.test/msx/start.json", nil)
+	r.Header.Set("X-Forwarded-Proto", "https")
+	w = httptest.NewRecorder()
+	msxStart()(w, r)
+	if !strings.Contains(w.Body.String(), `"parameter":"content:https://launcher.test/msx/start.json"`) {
+		t.Fatalf("got %s", w.Body.String())
+	}
+}

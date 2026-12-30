@@ -75,7 +75,8 @@ exposes. On many TVs it shows only the default ones.
 docker run -d --name tv-launcher -p 8093:8080 -v tv-launcher:/data ghcr.io/kalpak44/tv-launcher:latest
 ```
 
-Open `http://<host>:8093` on the TV, then press Up and scan the code.
+Open `http://<host>:8093` on the TV, then press Up and scan the code. In Media Station X,
+enter the launcher's address as the start parameter; it serves `/msx/start.json`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
