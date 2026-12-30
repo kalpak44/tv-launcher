@@ -187,7 +187,7 @@ export function openIPTV() {
           '</div>'
         : '<div class="info-label">' + (c.guide ? 'Loading the guide…' : 'No guide for this channel') + '</div>') +
       later.map((p) => '<div class="info-next"><span>' + fmtTime(p.s, clock24()) + '</span>' + esc(p.t) + '</div>').join('') +
-      '<div class="info-keys">OK watch · Hold OK for favorites' + (c.days ? ', archive' : '') + ' · Back ' + (playing ? 'to the picture' : 'home') + '</div>';
+      '<div class="info-keys">OK watch · Hold OK for favorites' + (c.days ? ', archive' : '') + ' · Back home</div>';
     clearTimeout(infoTimer);
     if (c.guide && guideFor !== c.id) {
       infoTimer = setTimeout(() => {
@@ -522,8 +522,7 @@ export function openIPTV() {
       if (!guideOn) {
         if (k === 'up' || k === 'pageup') zap(-1);
         else if (k === 'down' || k === 'pagedown') zap(1);
-        else if (k === 'back') pop(screen);
-        else if (k === 'enter' || k === 'left' || k === 'right') {
+        else if (k === 'enter' || k === 'left' || k === 'right' || k === 'back') {
           selectFromPlaying();
           showGuide(true);
         } else if (k === 'hold') channelRing(playing);
@@ -532,11 +531,8 @@ export function openIPTV() {
         return;
       }
       const list = catList();
-      if (k === 'back') {
-        if (playing) showGuide(false);
-        else pop(screen);
-        return;
-      }
+      // Watching, Back opens the guide to switch channel; in the guide it leaves IPTV.
+      if (k === 'back') return pop(screen);
       if (col === 0) {
         if (k === 'up') cat = Math.max(0, cat - 1);
         else if (k === 'down') cat = Math.min(cats.length - 1, cat + 1);

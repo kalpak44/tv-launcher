@@ -58,7 +58,8 @@ The web app is plain JavaScript bundled for Chrome 68, the engine of webOS 5.
 | IPTV archive | ◀ ▶ / OK | Day / watch the show |
 | Archive playing | ◀ ▶, OK, Back | Seek (faster while held), pause, back to the guide |
 | IPTV watching | ▲ ▼, CH ± | Previous / next channel in the category |
-| IPTV watching | OK / Back | Guide / home |
+| IPTV watching | OK or Back | The guide, on the channel playing, to switch |
+| IPTV guide | Back | Home |
 | Media | OK / Back | Open / up a folder |
 | Media | Hold OK | Ring: ▲ filter, ◀ rename, ▶ info, ▼ delete (OK twice) |
 | Media | Green | Sort by name, newest or largest |
