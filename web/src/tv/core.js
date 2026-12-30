@@ -130,6 +130,25 @@ document.addEventListener('keyup', (e) => {
   held = false;
 });
 
+// The remote's Back is the browser's Back on webOS and inside Media Station X, and on the
+// first page that closes the app. One extra history entry is kept so Back lands on this
+// page instead; it then goes to the top screen as an in-app back, and home ignores it.
+let lastBackKey = 0;
+document.addEventListener('keydown', (e) => {
+  if (e.keyCode === 461 || e.keyCode === 27) lastBackKey = Date.now();
+}, true);
+try {
+  history.replaceState({ tvl: 'root' }, '');
+  history.pushState({ tvl: 'guard' }, '');
+  window.addEventListener('popstate', () => {
+    history.pushState({ tvl: 'guard' }, '');
+    // The same press often arrives as a key too; act on it once.
+    if (Date.now() - lastBackKey < 400) return;
+    touch();
+    dispatch('back');
+  });
+} catch (e) {}
+
 // LG's Magic Remote is a pointer: hovering focuses, clicking activates.
 document.addEventListener('mousemove', (e) => {
   if (!e.movementX && !e.movementY) return;
